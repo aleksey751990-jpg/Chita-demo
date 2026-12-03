@@ -29,13 +29,11 @@
 <body>
 
 <div class="wrap">
-  <!-- Шапка -->
   <div class="card">
     <h1 id="bizName">Мастер-Сервис Чита</h1>
     <p class="sub" id="bizDesc">Быстрый расчёт стоимости и запись без звонков • г. Чита</p>
   </div>
 
-  <!-- Калькулятор услуг -->
   <div class="card">
     <h2>1. Выберите услуги</h2>
     <div id="servicesList"></div>
@@ -45,7 +43,6 @@
     </div>
   </div>
 
-  <!-- Форма заявки -->
   <div class="card">
     <h2>2. Оставьте контакт</h2>
     <form id="orderForm">
@@ -57,47 +54,31 @@
     <div id="status"></div>
   </div>
 
-  <!-- Интерактивная Яндекс Карта Читы -->
   <div class="card">
     <h2>3. Мы в Чите</h2>
     <p class="sub" id="bizAddress" style="margin-bottom: 12px;">г. Чита, ул. Ленина (центр)</p>
-    <iframe class="map-frame" id="yandexMap" loading="lazy"></iframe>
-    <a class="btn-nav" id="navLink" target="_blank" rel="noopener">Открыть маршрут в Яндекс Картах</a>
+    <iframe class="map-frame" src="https://yandex.ru" frameborder="0" allowfullscreen="true"></iframe>
+    <a class="btn-nav" href="https://yandex.ru" target="_blank" rel="noopener">Открыть маршрут в Яндекс Картах</a>
   </div>
 </div>
 
 <script>
-  // ================= НАСТРОЙКИ ПОД ЗАКАЗЧИКА =================
   const CONFIG = {
     name: "Мастер-Сервис Чита",
     desc: "Быстрый расчёт стоимости и запись без звонков • г. Чита",
     address: "г. Чита, ул. Ленина (центр)",
-    // Координаты точки в Чите (Долгота, Широта) — по умолчанию центр Читы
-    lon: 113.5009,
-    lat: 52.0339,
-    zoom: 14,
-    // Канал ntfy заказчика (разбит на части для защиты от парсеров)
     ntfyTopicParts: ["chita", "service", "75"],
-    // Прайс-лист (меняется под любую сферу)
     services: [
       { id: "s1", title: "Базовая диагностика / консультация", price: 1000 },
       { id: "s2", title: "Стандартное обслуживание", price: 2500 },
       { id: "s3", title: "Комплексная работа под ключ", price: 4500 }
     ]
   };
-  // ===========================================================
 
   document.getElementById("bizName").textContent = CONFIG.name;
   document.getElementById("bizDesc").textContent = CONFIG.desc;
   document.getElementById("bizAddress").textContent = CONFIG.address;
 
-  // Подключение живой Яндекс Карты Читы и кнопки маршрута
-  document.getElementById("yandexMap").src =
-    `https://yandex.ru{CONFIG.lon}%2C${CONFIG.lat}&z=${CONFIG.zoom}&pt=${CONFIG.lon},${CONFIG.lat},pm2rdm`;
-  document.getElementById("navLink").href =
-    `https://yandex.ru{CONFIG.lat}%2C${CONFIG.lon}&rtt=auto`;
-
-  // Отрисовка калькулятора
   const selected = new Set();
   const listEl = document.getElementById("servicesList");
   const totalEl = document.getElementById("totalPrice");
@@ -121,7 +102,6 @@
     totalEl.textContent = calcRealTotal().sum + " ₽";
   }
 
-  // Честный пересчёт цены внутри кода (защита от подмены на экране)
   function calcRealTotal() {
     let sum = 0;
     let names = [];
@@ -135,7 +115,6 @@
   }
   renderServices();
 
-  // Определение источника трафика (Яндекс Директ / Карты / Авито)
   function getTrafficSource() {
     const params = new URLSearchParams(window.location.search);
     const utm = params.get("utm_source");
@@ -145,7 +124,6 @@
     return "Прямой переход";
   }
 
-  // Отправка заявки в ntfy с защитой от спама и флуда
   document.getElementById("orderForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const statusEl = document.getElementById("status");
