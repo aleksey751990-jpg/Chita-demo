@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Онлайн-расчёт | Чита</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; padding: 16px; display: flex; justify-content: center; }
+    .wrap { width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 14px; }
+    .card { background: #1e293b; border-radius: 16px; padding: 18px; }
+    h1 { margin: 0 0 6px; font-size: 21px; }
+    h2 { margin: 0 0 10px; font-size: 17px; }
+    .sub { color: #94a3b8; font-size: 14px; margin: 0; }
+    .service { display: flex; justify-content: space-between; padding: 12px; border: 1px solid #334155; border-radius: 12px; margin-bottom: 8px; cursor: pointer; }
+    .service.active { border-color: #2563eb; background: rgba(37,99,235,0.2); }
+    .total { display: flex; justify-content: space-between; padding-top: 10px; border-top: 1px solid #334155; font-size: 18px; font-weight: 700; }
+    input, button { width: 100%; padding: 12px; border-radius: 12px; font-size: 16px; margin-top: 10px; border: 1px solid #334155; }
+    input { background: #0f172a; color: #fff; }
+    button { background: #2563eb; color: #fff; border: none; font-weight: 600; cursor: pointer; }
+    button:disabled { background: #475569; }
+    .ymap-box { width: 100%; min-height: 240px; border-radius: 12px; overflow: hidden; background: #0f172a; }
+    .btn-nav { display: block; text-align: center; background: #334155; color: #fff; text-decoration: none; padding: 12px; border-radius: 12px; margin-top: 10px; font-weight: 600; }
+    .hp { position: absolute; left: -9999px; }
+    #status { margin-top: 10px; font-size: 14px; text-align: center; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1 id="bizName"></h1>
+    <p class="sub" id="bizDesc"></p>
+  </div>
+  <div class="card">
+    <h2>1. Выберите услуги</h2>
+    <div id="servicesList"></div>
+    <div class="total"><span>Итого:</span><span id="totalPrice">0 ₽</span></div>
+  </div>
+  <div class="card">
+    <h2>2. Оставьте контакт</h2>
+    <form id="orderForm">
+      <input type="text" id="clientName" placeholder="Ваше имя" required>
+      <input type="tel" id="clientPhone" placeholder="+7 (___) ___-__-__" required>
+      <input type="text" id="trap" class="hp" tabindex="-1">
+      <button type="submit" id="submitBtn">Отправить заявку</button>
+    </form>
+    <div id="status"></div>
+  </div>
+  <div class="card">
+    <h2>3. Мы в Чите</h2>
+    <p class="sub" id="bizAddress" style="margin-bottom: 10px;"></p>
+    <div class="ymap-box">
+      <script type="text/javascript" charset="utf-8" async src="https://yandex.ru"></script>
+    </div>
+    <a class="btn-nav" href="https://yandex.ru" target="_blank">Открыть маршрут в Яндекс Картах</a>
+  </div>
+</div>
+<script>
+  const CONFIG = {
+    name: "Мастер-Сервис Чита",
+    desc: "Быстрый расчёт стоимости и запись без звонков • г. Чита",
+    address: "г. Чита, ул. Ленина (центр)",
+    ntfyTopic: ["chita", "service", "75"],
+    services: [
+      { id: "s1", title: "Базовая диагностика / консультация", price: 1000 },
+      { id: "s2", title: "Стандартное обслуживание", price: 2500 },
+      { id: "s3", title: "Комплексная работа под ключ", price: 4500 }
+    ]
+  };
+  document.getElementById("bizName").textContent = CONFIG.name;
+  document.getElementById("bizDesc").textContent = CONFIG.desc;
+  document.getElementById("bizAddress").textContent = CONFIG.address;
+
+  const selected = new Set();
+  const listEl = document.getElementById("servicesList");
+  const totalEl = document.getElementById("totalPrice");
+
+  function render() {
+    listEl.innerHTML = "";
+    let sum = 0;
+    CONFIG.services.forEach(s => {
+      const div = document.createElement("div");
+      div.className = "service" + (selected.has(s.id) ? " active" : "");
+      div.innerHTML = `<span>${s.title}</span><strong>${s.price} ₽</strong>`;
+      div.onclick = () => { selected.has(s.id) ? selected.delete(s.id) : selected.add(s.id); render(); };
+      listEl.appendChild(div);
+      if (selected.has(s.id)) sum += s.price;
+    });
+    totalEl.textContent = sum + " ₽";
+  }
+  render();
+
+  document.getElementById("orderForm").onsubmit = async (e) => {
+    e.preventDefault();
+    if (document.getElementById("trap").value) return;
+    const status = document.getElementById("status");
+    const btn = document.getElementById("submitBtn");
+    const lock = Number(localStorage.getItem("ntfy_lock") || 0);
+    if (Date.now() - lock < 180000) { status.textContent = "Заявка уже отправлена. Повтор через 3 минуты."; return; }
+
+    let sum = 0, names = [];
+    CONFIG.services.forEach(s => { if (selected.has(s.id)) { sum += s.price; names.push(s.title); } });
+
+    btn.disabled = true;
+    status.textContent = "Отправка...";
+    const url = "https://ntfy.sh" + CONFIG.ntfyTopic.join("_");
+    const text = `Клиент: ${clientName.value}\nТел: ${clientPhone.value}\nУслуги: ${names.join(", ") || "Не выбраны"}\nСумма: ${sum} ₽`;
+
+    try {
+      const r = await fetch(url, { method: "POST", headers: { "Title": "Zayavka Chita" }, body: text });
+      if (r.ok) { localStorage.setItem("ntfy_lock", Date.now()); status.style.color = "#4ade80"; status.textContent = "Заявка принята!"; e.target.reset(); selected.clear(); render(); }
+      else throw 0;
+    } catch { status.style.color = "#f87171"; status.textContent = "Ошибка сети"; }
+    finally { btn.disabled = false; }
+  };
+</script>
+</body>
+</html>
